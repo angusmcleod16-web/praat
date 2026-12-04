@@ -7,7 +7,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v6
         with:
           python-version: '3.11'
       - name: Install speech model dependencies
@@ -21,7 +21,7 @@ jobs:
           import torch
           from transformers import VitsModel, AutoTokenizer
           from scipy.io.wavfile import write
-          model_id = 'facebook/mms-tts-afr'
+          model_id = 'UBC-NLP/Simba-TTS-afr'
           tokenizer = AutoTokenizer.from_pretrained(model_id)
           model = VitsModel.from_pretrained(model_id).eval()
           torch.set_num_threads(2)
@@ -36,7 +36,7 @@ jobs:
               write(out / f'{i:02d}.wav', model.config.sampling_rate, (audio.clip(-1, 1)*32767).astype('int16'))
               print(i, phrase, flush=True)
           (out / 'phrases.txt').write_text('\n'.join(f'{i:02d}.wav — {p}' for i,p in enumerate(phrases,1)), encoding='utf-8')
-          (out / 'MODEL.txt').write_text('Model: https://huggingface.co/facebook/mms-tts-afr\nModel licence: CC BY-NC 4.0 (verify before distribution).\nEvaluation samples only; pronunciation not verified.\n', encoding='utf-8')
+          (out / 'MODEL.txt').write_text('Model: https://huggingface.co/UBC-NLP/Simba-TTS-afr\nModel licence: CC BY 4.0 as listed by publisher (verify upstream rights before distribution).\nEvaluation samples only; pronunciation not verified.\n', encoding='utf-8')
       - uses: actions/upload-artifact@v4
         with:
           name: praat-neural-audio-test
