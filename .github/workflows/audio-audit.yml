@@ -1,0 +1,44 @@
+name: Praat audio audit
+on: workflow_dispatch
+permissions:
+  contents: read
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Match curriculum to Wikimedia recordings
+        shell: python
+        run: |
+          import json, re, urllib.request, urllib.parse, unicodedata, csv, time, os
+          def norm(s):
+              return unicodedata.normalize('NFC', s).casefold().strip().rstrip('?!.,').strip()
+          def api(params):
+              url='https://commons.wikimedia.org/w/api.php?'+urllib.parse.urlencode({'format':'json','formatversion':2,**params})
+              req=urllib.request.Request(url,headers={'User-Agent':'PraatAudioAudit/1.0 (https://github.com/angusmcleod16-web/praat)'})
+              with urllib.request.urlopen(req,timeout=60) as r: return json.load(r)
+          lessons=json.JSONDecoder().raw_decode(open('lessons.js',encoding='utf-8').read().split('=',1)[1].lstrip())[0]
+          catalogue={}; continuation={}
+          while True:
+              data=api({'action':'query','list':'categorymembers','cmtitle':'Category:Lingua Libre pronunciation-afr','cmtype':'file','cmlimit':500,**continuation})
+              for item in data['query']['categorymembers']:
+                  title=item['title']; m=re.match(r'File:LL-Q\d+ \(afr\)-[^-]+-(.+)\.[^.]+$',title)
+                  if m: catalogue.setdefault(norm(m.group(1)),[]).append(title)
+              continuation=data.get('continue')
+              if not continuation: break
+              time.sleep(0.5)
+          os.makedirs('audio-audit',exist_ok=True)
+          total=matched=0
+          with open('audio-audit/matches.csv','w',encoding='utf-8-sig',newline='') as f:
+              w=csv.writer(f); w.writerow(['Lesson','Afrikaans','English','Status','Candidate source pages'])
+              for lesson in lessons:
+                  for af,en in lesson['w']:
+                      titles=catalogue.get(norm(af),[]); total+=1; matched+=bool(titles)
+                      w.writerow([lesson['t'],af,en,'Candidate - review licence and pronunciation' if titles else 'No exact match',' | '.join('https://commons.wikimedia.org/wiki/'+urllib.parse.quote(t.replace(' ','_')) for t in titles)])
+          summary=f'Curriculum entries: {total}\nCandidate matches: {matched}\nUnmatched: {total-matched}\nMatches are not yet approved recordings.\n'
+          open('audio-audit/summary.txt','w').write(summary)
+          print(summary)
+      - uses: actions/upload-artifact@v4
+        with:
+          name: praat-audio-audit
+          path: audio-audit/
